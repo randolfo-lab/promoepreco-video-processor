@@ -1,3 +1,4 @@
+// Canonical approved artwork (vendored for a credential-free GitHub runner).
 import approvedMark from "./brand-assets/promo-template-approved-mark.ts";
 import { boldFontBase64 } from "./brand-assets/barlow-condensed-bold.ts";
 import { promoFormats, type PromoFormat } from "./promo-template-formats.ts";
