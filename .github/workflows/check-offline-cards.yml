@@ -10,29 +10,16 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: randolfo-lab/central-ofertas-inteligente
-          ref: integracao-template-oficial-promo-preco
-          path: central
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: central/package-lock.json
       - name: Install raster tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq librsvg2-bin fontconfig
-      - name: Compile canonical SVG
-        working-directory: central
-        run: |
-          npm ci --no-audit --no-fund
-          ./node_modules/.bin/esbuild src/promo-template-svg.ts --bundle --platform=node --format=esm --target=node22 --outfile=../promo-layout.mjs
       - name: Verify all four JPEG outputs
         run: |
-          node scripts/test-layout.mjs promo-layout.mjs out
+          node scripts/test-layout.mjs src/promo-template-svg.ts out
           test -s out/feed.jpg
           test -s out/square.jpg
           test -s out/story.jpg
