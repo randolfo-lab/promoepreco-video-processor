@@ -28,7 +28,7 @@ jobs:
       - name: Install raster tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq librsvg2-bin fontconfig
+          sudo apt-get install -y -qq librsvg2-bin fontconfig ffmpeg
       - name: Process approved pending offers
         shell: bash
         env:
