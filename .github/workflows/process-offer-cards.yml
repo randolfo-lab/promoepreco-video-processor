@@ -17,6 +17,8 @@ jobs:
     # Pipeline remains inert until the PR #94 backend exposes its authenticated
     # claim route. A 404 is reported as "not activated" rather than sending data.
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --experimental-strip-types
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
