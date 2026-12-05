@@ -31,10 +31,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install raster tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq librsvg2-bin fontconfig ffmpeg
       - name: Process approved pending offers
         shell: bash
         env:
@@ -50,6 +46,7 @@ jobs:
               "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}" | jq -er '.value'
           }
 
+          TOOLS_INSTALLED=false
           for n in 1 2; do
             OIDC_TOKEN=$(get_oidc)
             HTTP_CODE=$(curl --silent --show-error --max-time 25 \
@@ -67,6 +64,12 @@ jobs:
             if [[ "${HTTP_CODE}" != 200 ]]; then
               echo "Image claim HTTP ${HTTP_CODE}" >&2
               exit 1
+            fi
+
+            if [[ "${TOOLS_INSTALLED}" != true ]]; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq librsvg2-bin fontconfig ffmpeg
+              TOOLS_INSTALLED=true
             fi
 
             JOB_ID=$(jq -er '.id' job.json)
