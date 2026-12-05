@@ -77,7 +77,7 @@ for (const format of [...new Set(requested)]) {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) throw new Error("invalid_jpeg:" + format);
   // JPEG SOF may not be at a constant offset, but the downstream pipeline
   // validates the Content-Type and size again at upload.
-  if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("jpeg_too_large:" + format);
+  if (bytes.byteLength > 1024 * 1024) throw new Error("jpeg_too_large:" + format);
   rendered[format] = { file: jpegPath, bytes: bytes.byteLength, width, height };
 }
 await writeFile(path.join(outputDir, "result.json"), JSON.stringify({ id: job.id, offerId: job.offerId, rendered }, null, 2));
