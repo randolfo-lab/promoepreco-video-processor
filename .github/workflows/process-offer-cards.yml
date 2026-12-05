@@ -1,5 +1,11 @@
 name: Render Promo & Preço offer cards (offline)
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/process-offer-cards.yml'
+      - 'scripts/render-offer.mjs'
+      - 'src/**'
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
