@@ -1,0 +1,37 @@
+name: One-shot Meta A/B/C unpublished media containers
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/one-shot-meta-containers.yml'
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Create carousel and Reel containers ONLY (never media_publish)
+        shell: bash
+        run: |
+          set -euo pipefail
+          audience=$(python3 -c 'import urllib.parse;print(urllib.parse.quote("https://promoepreco.shop/video-watermark",safe=""))')
+          jwt=$(curl -fsSL --max-time 15 -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}" | jq -er '.value')
+          failure=0
+          for spec in 'carousel da212125-294e-4b4b-8d4e-6330f868a5a0' 'reel f7969fdb-f23e-4775-a5e6-0874c05ddee5'; do
+            read -r variant offer <<< "$spec"
+            printf -v payload '{"offerId":"%s","variant":"%s"}' "$offer" "$variant"
+            status=$(curl --silent --show-error --max-time 120 -o "/tmp/${variant}.json" -w '%{http_code}' \
+              -X POST -H "Authorization: Bearer ${jwt}" \
+              -H 'Content-Type: application/json' --data "$payload" \
+              https://promoepreco.shop/api/internal/instagram/homologation/create)
+            echo "META_TEST ${variant} HTTP=${status}"
+            jq '{ok,error,result:{mode:.result.mode,variant:.result.variant,created:.result.created,ready:.result.ready,published:.result.published,error:.result.error}}' "/tmp/${variant}.json"
+            if [[ "$status" != 200 ]] || ! jq -e '.ok == true and .result.ready == true and .result.published == false' "/tmp/${variant}.json" >/dev/null; then
+              failure=1
+            fi
+          done
+          unset jwt
+          exit "$failure"
