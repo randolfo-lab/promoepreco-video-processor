@@ -1,0 +1,28 @@
+name: One-shot A/B/C render prewarm
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/one-shot-abc-prewarm.yml'
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  prewarm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request 2 bounded experimental renders using existing OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+          audience=$(python3 -c 'import urllib.parse;print(urllib.parse.quote("https://promoepreco.shop/video-watermark",safe=""))')
+          jwt=$(curl -fsSL --max-time 12 -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience}" | jq -er '.value')
+          code=$(curl --silent --show-error --max-time 40 -o response.json -w '%{http_code}' \
+            -X POST -H "Authorization: Bearer ${jwt}" -H 'Accept: application/json' \
+            --data '{}' https://promoepreco.shop/api/internal/instagram/homologation/prewarm)
+          unset jwt
+          jq '{ok, result, error, category}' response.json
+          test "$code" = "200"
+          jq -e '.ok == true and .result.enabled == true and (.result.created >= 0)' response.json >/dev/null
