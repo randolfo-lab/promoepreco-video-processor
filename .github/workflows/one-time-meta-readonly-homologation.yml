@@ -26,3 +26,5 @@ jobs:
           jq '{ok,profile:.result.profile,permissions:.result.permissions,limit:.result.limit,published:.result.published,error}' /tmp/meta.json
           test "$code" = "200"
           jq -e '.ok == true and .result.published == false and .result.profile.matchesAccount == true' /tmp/meta.json >/dev/null
+
+# Repeat once after professional user_id verification correction.
