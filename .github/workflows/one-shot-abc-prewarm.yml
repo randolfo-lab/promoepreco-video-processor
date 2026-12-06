@@ -26,3 +26,5 @@ jobs:
           jq '{ok, result, error, category}' response.json
           test "$code" = "200"
           jq -e '.ok == true and .result.enabled == true and (.result.created >= 0)' response.json >/dev/null
+
+# Second bounded claim: complete the four-job A/B/C preparation batch.
