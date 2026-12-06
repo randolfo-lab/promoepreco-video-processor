@@ -93,3 +93,5 @@ jobs:
             rm -rf output job.json uploaded.json
             echo "Completed verified card job ${JOB_ID}"
           done
+
+# Controlled A/B/C smoke render against existing OIDC queue; no social publishing.
