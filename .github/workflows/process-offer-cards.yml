@@ -95,3 +95,5 @@ jobs:
           done
 
 # Controlled A/B/C smoke render against existing OIDC queue; no social publishing.
+
+# Verify bounded experimental job priority after Worker fix.
