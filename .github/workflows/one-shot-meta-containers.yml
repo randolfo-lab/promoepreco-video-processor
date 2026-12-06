@@ -28,7 +28,7 @@ jobs:
               -H 'Content-Type: application/json' --data "$payload" \
               https://promoepreco.shop/api/internal/instagram/homologation/create)
             echo "META_TEST ${variant} HTTP=${status}"
-            jq '{ok,error,result:{mode:.result.mode,variant:.result.variant,created:.result.created,ready:.result.ready,published:.result.published,error:.result.error}}' "/tmp/${variant}.json"
+            jq '{ok,error,stage,code,result:{mode:.result.mode,variant:.result.variant,created:.result.created,ready:.result.ready,published:.result.published,error:.result.error}}' "/tmp/${variant}.json"
             if [[ "$status" != 200 ]] || ! jq -e '.ok == true and .result.ready == true and .result.published == false' "/tmp/${variant}.json" >/dev/null; then
               failure=1
             fi
