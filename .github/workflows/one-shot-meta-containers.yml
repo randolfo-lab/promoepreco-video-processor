@@ -37,3 +37,5 @@ jobs:
           exit "$failure"
 
 # Retry diagnostic one-shot: read sanitized stage and failure code.
+
+# Signed URL HEAD transport corrected; no publication.
