@@ -73,15 +73,19 @@ jobs:
             fi
 
             JOB_ID=$(jq -er '.id' job.json)
+            CLAIM_LEASE=$(jq -r '.lease // ""' job.json)
             rm -rf output
             node scripts/render-offer.mjs job.json src/promo-template-svg.ts output
             for format in $(jq -r '.rendered|keys[]' output/result.json); do
-              FILE="output/${format}.jpg"
+              FILE=$(jq -er --arg format "${format}" '.rendered[$format].file' output/result.json)
+              MIME=$(jq -er --arg format "${format}" '.rendered[$format].mime' output/result.json)
+              RENDER_MS=$(jq -er '.renderMs' output/result.json)
               BYTES=$(stat -c%s "${FILE}")
               OIDC_TOKEN=$(get_oidc)
               curl --fail --silent --show-error --max-time 60 \
                 -X PUT -H "Authorization: Bearer ${OIDC_TOKEN}" \
-                -H 'Content-Type: image/jpeg' -H "Content-Length: ${BYTES}" \
+                -H "Content-Type: ${MIME}" -H "Content-Length: ${BYTES}" \
+                -H "X-Promo-Claim: ${CLAIM_LEASE}" -H "X-Promo-Render-Ms: ${RENDER_MS}" \
                 --data-binary @"${FILE}" \
                 "https://promoepreco.shop/api/promo-image/jobs/${JOB_ID}/upload/${format}" > uploaded.json
               jq -e '.ok == true' uploaded.json > /dev/null
