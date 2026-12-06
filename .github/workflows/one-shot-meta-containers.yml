@@ -35,3 +35,5 @@ jobs:
           done
           unset jwt
           exit "$failure"
+
+# Retry diagnostic one-shot: read sanitized stage and failure code.
