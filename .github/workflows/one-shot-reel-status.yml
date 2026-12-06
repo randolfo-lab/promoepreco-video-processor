@@ -29,3 +29,5 @@ jobs:
           jq '{ok,creationId,status,published,error}' result.json
           test "$http" = 200
           jq -e '.ok == true and .published == false and (.status == "FINISHED" or .status == "IN_PROGRESS")' result.json >/dev/null
+
+# Poll same existing Meta Reel after status route deployment.
