@@ -26,3 +26,6 @@ jobs:
           test -s out/square.jpg
           test -s out/story.jpg
           test -s out/horizontal.jpg
+
+      - name: Verify editorial render on an isolated synthetic fixture
+        run: node scripts/test-editorial-render.mjs

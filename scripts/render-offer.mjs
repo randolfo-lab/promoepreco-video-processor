@@ -4,7 +4,7 @@
  * Uses the canonical SVG layout from central-ofertas-inteligente; does not
  * access Supabase credentials, Meta tokens, or Cloudflare API keys.
  */
-import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
@@ -16,6 +16,7 @@ if (!jobFile || !compiledLayout || !outputDir) throw new Error("usage: node scri
 const job = JSON.parse(await readFile(jobFile, "utf8"));
 const layout = await import(pathToFileURL(path.resolve(compiledLayout)).href);
 const formats = { feed: [1080, 1350], square: [1080, 1080], story: [1080, 1920], horizontal: [1280, 720] };
+const carousel = { "carousel-1": "intro", "carousel-2": "detail", "carousel-3": "offer" };
 const approved = new Set(["Shopee", "Mercado Livre", "Amazon"]);
 const money = (value) => Number.isFinite(value) && value > 0 && value < 1000000;
 
@@ -34,7 +35,7 @@ if (source.protocol !== "https:" || source.username || source.password || source
   throw new Error("photo_source_not_allowed");
 }
 const requested = Array.isArray(job.formats) ? job.formats : ["feed", "square"];
-if (!requested.length || requested.some(f => !Object.hasOwn(formats, f))) throw new Error("invalid_formats");
+if (!requested.length || requested.some(f => !Object.hasOwn(formats, f) && !Object.hasOwn(carousel, f) && f !== "reel")) throw new Error("invalid_formats");
 const response = await fetch(source, {
   redirect: "error",
   headers: { accept: "image/jpeg,image/png,image/webp", referer: shop ? "https://shopee.com.br/" : "https://www.mercadolivre.com.br/" },
@@ -62,14 +63,15 @@ const fontFile = path.join(fontDir, "PromoBarlowCondensedBold.ttf");
 await writeFile(fontFile, Buffer.from(layout.promoFontBuffers[0]));
 execFileSync("fc-cache", ["-f", fontDir], { stdio: "ignore", timeout: 15000 });
 await mkdir(outputDir, { recursive: true });
+const started = Date.now();
 const rendered = {};
-for (const format of [...new Set(requested)]) {
+const dataUri = "data:image/" + ext + ";base64," + photo.toString("base64");
+async function renderFrame(name, format, slide = "premium") {
   const [width, height] = formats[format];
-  const dataUri = "data:image/" + ext + ";base64," + photo.toString("base64");
-  const svg = layout.buildPromoSvg(data, dataUri, format);
-  const svgPath = path.join(outputDir, format + ".svg");
-  const pngPath = path.join(outputDir, format + ".png");
-  const jpegPath = path.join(outputDir, format + ".jpg");
+  const svg = layout.buildPromoSvg(data, dataUri, format, slide);
+  const svgPath = path.join(outputDir, name + ".svg");
+  const pngPath = path.join(outputDir, name + ".png");
+  const jpegPath = path.join(outputDir, name + ".jpg");
   await writeFile(svgPath, svg);
   execFileSync("rsvg-convert", ["-f", "png", "-o", pngPath, svgPath], { stdio: "pipe", timeout: 30000 });
   execFileSync("ffmpeg", ["-v", "error", "-y", "-i", pngPath, "-frames:v", "1", "-q:v", "3", jpegPath], { stdio: "pipe", timeout: 30000 });
@@ -78,7 +80,37 @@ for (const format of [...new Set(requested)]) {
   // JPEG SOF may not be at a constant offset, but the downstream pipeline
   // validates the Content-Type and size again at upload.
   if (bytes.byteLength > 1024 * 1024) throw new Error("jpeg_too_large:" + format);
-  rendered[format] = { file: jpegPath, bytes: bytes.byteLength, width, height };
+  await Promise.all([rm(svgPath), rm(pngPath)]);
+  return { file: jpegPath, bytes: bytes.byteLength, width, height, mime: "image/jpeg" };
 }
-await writeFile(path.join(outputDir, "result.json"), JSON.stringify({ id: job.id, offerId: job.offerId, rendered }, null, 2));
+async function renderReel() {
+  const frames = [];
+  for (const slide of ["intro", "detail", "offer"]) {
+    frames.push((await renderFrame("reel-" + slide, "story", slide)).file);
+  }
+  const file = path.join(outputDir, "reel.mp4");
+  const inputs = frames.flatMap((frame, i) =>
+    ["-loop", "1", "-framerate", "25", "-t", i === 0 ? "2" : "4", "-i", frame]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex_threads", "1",
+    "-filter_complex", "[0:v]setsar=1[a];[1:v]setsar=1[b];[2:v]setsar=1[c];[a][b][c]concat=n=3:v=1:a=0[v]",
+    "-map", "[v]", "-c:v", "libx264", "-threads", "2", "-preset", "fast", "-pix_fmt", "yuv420p",
+    "-movflags", "+faststart", file], { timeout: 60000, stdio: "pipe" });
+  const { streams: [video, ...otherStreams] } = JSON.parse(execFileSync("ffprobe", [
+    "-v", "error", "-show_entries", "stream=codec_name,width,height,duration", "-of", "json", file
+  ], { timeout: 10000 }));
+  const bytes = (await readFile(file)).byteLength;
+  if (video?.codec_name !== "h264" || video.width !== 1080 || video.height !== 1920 ||
+      Number(video.duration) !== 10 || otherStreams.length || bytes > 1024 * 1024) {
+    throw new Error("invalid_reel");
+  }
+  await Promise.all(frames.map(frame => rm(frame)));
+  return { file, bytes, width: 1080, height: 1920, mime: "video/mp4" };
+}
+
+for (const name of [...new Set(requested)]) {
+  rendered[name] = name === "reel" ? await renderReel() : Object.hasOwn(carousel, name)
+    ? await renderFrame(name, "feed", carousel[name]) : await renderFrame(name, name);
+}
+const renderMs = Date.now() - started;
+await writeFile(path.join(outputDir, "result.json"), JSON.stringify({ id: job.id, offerId: job.offerId, renderMs, rendered }, null, 2));
 console.log(JSON.stringify({ job: job.id, produced: Object.keys(rendered), sizes: Object.fromEntries(Object.entries(rendered).map(([key, value]) => [key, value.bytes])) }));
